@@ -12,8 +12,12 @@ Live at **https://elliotd.net/accurate-map/**
 The map uses an **azimuthal projection** (via [`d3-geo`](https://d3js.org/))
 centred on the middle of the screen. That centre point is the tangent point, so
 scale is accurate there; distortion grows with distance from it. Panning re-centres
-the projection, so any place can be brought to the true-scale centre. A live
-**scale bar** reports the real ground distance per pixel at the centre of the view.
+the projection, so any place can be brought to the true-scale centre. Dragging is
+constrained to keep **north up** (yaw + pitch only, no roll). A live **scale bar**
+reports the real ground distance per pixel at the centre of the view.
+
+On the flat projections, zooming out **tiles the world across the whole viewport**
+so it repeats in every direction rather than floating alone in a void.
 
 Three projections are selectable:
 

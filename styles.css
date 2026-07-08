@@ -5,6 +5,7 @@
   --text: #eef2f8;
   --text-dim: #9aa6bd;
   --accent: #6cb6ff;
+  --select-bg: #1b2438;
 }
 
 @media (prefers-color-scheme: light) {
@@ -15,6 +16,7 @@
     --text: #14203a;
     --text-dim: #52607a;
     --accent: #1c6fd6;
+    --select-bg: #ffffff;
   }
 }
 
@@ -101,13 +103,25 @@ html, body {
   font: inherit;
   font-size: 14px;
   color: var(--text);
-  background: transparent;
+  background-color: var(--select-bg);
   border: 1px solid var(--panel-border);
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 6px 28px 6px 10px;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  /* custom chevron so it reads well on our own background */
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%),
+                    linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
 }
-.field select option { color: #14203a; }
+.field select:hover { border-color: var(--accent); }
+.field select option {
+  background-color: var(--select-bg);
+  color: var(--text);
+}
 
 .btn {
   font: inherit;

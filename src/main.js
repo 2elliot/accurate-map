@@ -28,7 +28,7 @@
   // ---- State ----
   var dpr = 1, W = 0, H = 0;
   var zoom = 1;                 // scale multiplier over the fit-to-screen base
-  var minZoom = 0.6, maxZoom = 14;
+  var minZoom = 0.35, maxZoom = 14;
   var interacting = false;      // true during drag/zoom -> skip the raster layer
   var rasterTimer = null;
 
@@ -99,25 +99,15 @@
     projection.rotate(savedRotate).translate([W / 2, H / 2]).scale(base * zoom);
   }
 
-  // ---- Rendering ----
-  function render(withRaster) {
-    if (withRaster === undefined) {
-      withRaster = !interacting && options.satellite && window.Raster.ready();
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+  // Draw one copy of the world (land/imagery + graticule + borders), shifted by
+  // (ox, oy) pixels. Used once for the globe, or many times for the tiled flat map.
+  function drawWorld(ox, oy, data, rasterCanvas) {
+    ctx.save();
+    ctx.translate(ox, oy);
 
-    // Ocean disc
-    ctx.beginPath(); path({ type: "Sphere" });
-    ctx.fillStyle = COLOR.ocean; ctx.fill();
-
-    var data = current();
-
-    if (withRaster) {
-      var rc = window.Raster.render(projection, W, H);
-      if (rc) ctx.drawImage(rc, 0, 0, W, H);
+    if (rasterCanvas) {
+      ctx.drawImage(rasterCanvas, 0, 0, W, H);
     } else if (data) {
-      // Vector land fill (also the stand-in while interacting in satellite mode)
       ctx.beginPath(); path(data.land);
       ctx.fillStyle = COLOR.land; ctx.fill();
     }
@@ -128,16 +118,64 @@
     }
 
     if (data) {
-      // Coastlines (subtle) then internal borders (a touch stronger)
       ctx.beginPath(); path(data.coast);
       ctx.lineWidth = 0.6; ctx.strokeStyle = COLOR.coast; ctx.stroke();
       ctx.beginPath(); path(data.borders);
       ctx.lineWidth = 0.6; ctx.strokeStyle = COLOR.border; ctx.stroke();
     }
 
-    // Sphere outline
-    ctx.beginPath(); path({ type: "Sphere" });
-    ctx.lineWidth = 1; ctx.strokeStyle = COLOR.sphere; ctx.stroke();
+    ctx.restore();
+  }
+
+  // When zoomed out on a flat projection, repeat the world disc across the whole
+  // viewport so it "loops" in every direction instead of floating in a void.
+  // Returns the list of pixel offsets to draw the world at.
+  function tileOffsets(flat) {
+    if (!flat || zoom >= 0.999) return [[0, 0]];
+    var b = path.bounds(SPHERE);
+    var d = b[1][0] - b[0][0]; // disc diameter in px
+    if (!isFinite(d) || d <= 1) return [[0, 0]];
+    var nx = Math.min(6, Math.ceil((W / 2) / d) + 1);
+    var ny = Math.min(6, Math.ceil((H / 2) / d) + 1);
+    var offsets = [];
+    for (var i = -nx; i <= nx; i++) {
+      for (var j = -ny; j <= ny; j++) offsets.push([i * d, j * d]);
+    }
+    return offsets;
+  }
+
+  // ---- Rendering ----
+  function render(withRaster) {
+    if (withRaster === undefined) {
+      withRaster = !interacting && options.satellite && window.Raster.ready();
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    var flat = projType !== "orthographic";
+
+    // Ocean: fill the whole plane for a flat map; just the disc for the globe.
+    ctx.fillStyle = COLOR.ocean;
+    if (flat) {
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.beginPath(); path(SPHERE); ctx.fill();
+    }
+
+    var data = current();
+    // Reproject the satellite image once, then reuse for every tile.
+    var rasterCanvas = withRaster ? window.Raster.render(projection, W, H) : null;
+
+    var offsets = tileOffsets(flat);
+    for (var k = 0; k < offsets.length; k++) {
+      drawWorld(offsets[k][0], offsets[k][1], data, rasterCanvas);
+    }
+
+    // Outline only makes sense for the single globe, not the tiled flat plane.
+    if (!flat) {
+      ctx.beginPath(); path(SPHERE);
+      ctx.lineWidth = 1; ctx.strokeStyle = COLOR.sphere; ctx.stroke();
+    }
 
     updateScaleBar();
   }
@@ -177,26 +215,25 @@
     scalebarLabel.textContent = best.toLocaleString("en-US") + " km";
   }
 
-  // ---- Interaction: versor drag to rotate ----
-  var v0, q0, r0, haveV0 = false;
+  // ---- Interaction: drag to re-centre (north stays up) ----
+  // A free 3D trackball lets the map roll, so "up" drifts. Instead we drive only
+  // longitude (yaw) and latitude (pitch) and pin roll to 0, so north is always up
+  // and the latitude is clamped at the poles.
+  var dragStart = null;
 
   function dragStarted(event) {
     interacting = true;
     canvas.classList.add("dragging");
-    r0 = projection.rotate();
-    q0 = window.versor(r0);
-    var inv = projection.invert([event.x, event.y]);
-    if (inv) { v0 = window.versor.cartesian(inv); haveV0 = true; }
-    else { haveV0 = false; }
+    dragStart = { x: event.x, y: event.y, rotate: projection.rotate() };
   }
 
   function dragged(event) {
-    if (!haveV0) return;
-    var inv = projection.rotate(r0).invert([event.x, event.y]);
-    if (!inv) return;
-    var v1 = window.versor.cartesian(inv);
-    var q1 = window.versor.multiply(q0, window.versor.delta(v0, v1));
-    projection.rotate(window.versor.rotation(q1));
+    if (!dragStart) return;
+    var degPerPx = 57.29578 / projection.scale(); // true scale at the centre
+    var lambda = dragStart.rotate[0] + (event.x - dragStart.x) * degPerPx;
+    var phi = dragStart.rotate[1] - (event.y - dragStart.y) * degPerPx;
+    phi = Math.max(-90, Math.min(90, phi));
+    projection.rotate([lambda, phi, 0]);
     render(false);
   }
 
@@ -232,6 +269,9 @@
         case "flat": case "equidistant": projType = "equidistant"; break;
         case "stereographic": case "trueshape": projType = "stereographic"; break;
         case "globe": case "orthographic": projType = "orthographic"; break;
+        default:
+          var m = tok.trim().match(/^z([0-9.]+)$/); // #z0.5 sets initial zoom
+          if (m) zoom = Math.max(minZoom, Math.min(maxZoom, parseFloat(m[1])));
       }
     });
   }

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Accurate Map &mdash; a true-to-scale globe</title>
+  <meta name="description" content="An interactive orthographic globe. Whatever sits at the centre of the screen is rendered true to scale; the edges distort because the Earth is a sphere." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>&#127757;</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="globe" aria-label="Interactive globe. Drag to rotate, scroll to zoom."></canvas>
+
+  <header class="panel panel--title">
+    <h1>Accurate&nbsp;Map</h1>
+    <p>A true-to-scale globe. The centre of the screen is always rendered at
+       accurate scale &mdash; the edges distort because the Earth is a sphere.
+       Drag to rotate, scroll to zoom.</p>
+  </header>
+
+  <div class="panel panel--controls">
+    <label class="toggle">
+      <input type="checkbox" id="toggle-satellite" />
+      <span>Satellite imagery</span>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="toggle-graticule" checked />
+      <span>Grid</span>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="toggle-detail" />
+      <span>High detail</span>
+    </label>
+    <button type="button" id="reset-view" class="btn">Reset view</button>
+  </div>
+
+  <div class="panel panel--scale" id="scalebar" hidden>
+    <div class="scalebar__bar"><span class="scalebar__label" id="scalebar-label">&mdash;</span></div>
+    <p class="scalebar__note">Accurate at the centre of the view.</p>
+  </div>
+
+  <footer class="panel panel--credit">
+    <span>Boundaries: Natural Earth (public domain) &middot;
+    Imagery: NASA Blue Marble (public domain) &middot;
+    Built with <a href="https://d3js.org/">d3-geo</a></span>
+  </footer>
+
+  <div id="loading" class="loading">Loading map data&hellip;</div>
+
+  <!-- Vendored libraries (no CDN, so the page is self-contained) -->
+  <script src="./vendor/d3.min.js"></script>
+  <script src="./vendor/topojson-client.min.js"></script>
+  <script src="./vendor/versor.min.js"></script>
+  <!-- App -->
+  <script src="./src/raster.js"></script>
+  <script src="./src/main.js"></script>
+</body>
+</html>

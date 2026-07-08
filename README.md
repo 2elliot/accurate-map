@@ -1,0 +1,77 @@
+# Accurate Map
+
+An interactive **true-to-scale globe**. Whatever sits at the centre of the screen
+is rendered at accurate scale; the periphery distorts because the Earth is a
+sphere. Drag to rotate, scroll to zoom, and toggle between clean country outlines
+and NASA satellite imagery.
+
+Live at **https://elliotd.net/accurate-map/**
+
+## How it works
+
+The map uses an **orthographic projection** (via [`d3-geo`](https://d3js.org/)) —
+a view of the globe from infinitely far away. The point at the centre is tangent
+to the sphere, so scale is exact there; distortion grows toward the edge as the
+surface curves away. Panning rotates the sphere so any point can be brought to the
+true-scale centre. A live **scale bar** reports the real ground distance per pixel
+at the centre of the view.
+
+- **Vector layer:** Natural Earth country boundaries, always available.
+- **Satellite layer (toggle):** an equirectangular NASA Blue Marble image
+  reprojected onto the sphere per-pixel. It renders when the globe is at rest;
+  during a drag only the (cheap) vector layer is drawn, so panning stays smooth.
+
+Everything is a plain static site — no build step, no CDN. Libraries are vendored
+in `vendor/`.
+
+## Project layout
+
+```
+index.html            Page shell, canvas, controls, attribution
+styles.css            Layout + light/dark theming
+src/main.js           Projection, render loop, drag/zoom, scale bar
+src/raster.js         Equirectangular -> orthographic reprojection
+vendor/               d3, topojson-client, versor (pinned, vendored)
+data/                 world-atlas TopoJSON (110m default, 50m high-detail)
+textures/earth.jpg    NASA Blue Marble equirectangular imagery
+.nojekyll             Serve files as-is on GitHub Pages
+```
+
+## Running locally
+
+`file://` can't `fetch()` the data, so serve the folder over HTTP:
+
+```sh
+# any static server works
+python -m http.server 8000
+# then open http://localhost:8000/
+```
+
+## Deploying (GitHub Pages project page)
+
+This repo is a **project page** under the `elliotd.net` GitHub Pages user site, so
+it is served at `elliotd.net/accurate-map/` automatically — no `CNAME` file and no
+base-path config are needed (all asset paths are relative).
+
+1. Push this repo (public) to the same account that owns the `*.github.io` user
+   site with the `elliotd.net` custom domain.
+2. Repo **Settings -> Pages ->** Source: *Deploy from a branch*, Branch: `main`,
+   Folder: `/ (root)`.
+3. Wait ~1-2 min for the first build, then visit
+   `https://elliotd.net/accurate-map/`.
+
+## Data sources & licenses
+
+- **Boundaries:** [Natural Earth](https://www.naturalearthdata.com/) via the
+  [`world-atlas`](https://github.com/topojson/world-atlas) TopoJSON — public domain.
+- **Imagery:** NASA Blue Marble ("Whole world - land and oceans"),
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Whole_world_-_land_and_oceans.jpg)
+  — public domain (NASA).
+- **Libraries:** [d3](https://d3js.org/), [topojson-client](https://github.com/topojson/topojson-client),
+  [versor](https://github.com/Fil/versor) — ISC/BSD.
+
+## Possible follow-ups
+
+- WebGL / three.js textured sphere for full-resolution imagery during drag.
+- Search / geocoding to jump to a place.
+- Pinch-to-zoom on touch devices; day/night terminator; distortion (Tissot) overlay.

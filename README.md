@@ -1,3 +1,5 @@
+Vibe coded for fun :)
+
 # Accurate Map
 
 An interactive **true-to-scale map**. Whatever sits at the centre of the screen is

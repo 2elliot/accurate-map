@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  var SPHERE_GEOM = { type: "Sphere" };
   var source = null;         // { data: Uint8ClampedArray, w, h }
   var out = null;            // offscreen canvas we render into
   var outCtx = null;
@@ -52,24 +53,23 @@
 
     var src = source.data, sw = source.w, sh = source.h;
 
-    // Restrict the scan to the globe's bounding box for speed.
-    var t = projection.translate();
-    var r = projection.scale();            // orthographic: radius in px == scale
-    var cx = t[0], cy = t[1];
-    var x0 = Math.max(0, Math.floor(cx - r));
-    var x1 = Math.min(width, Math.ceil(cx + r));
-    var y0 = Math.max(0, Math.floor(cy - r));
-    var y1 = Math.min(height, Math.ceil(cy + r));
-    var r2 = r * r;
+    // Restrict the scan to the map's projected bounding box for speed. Works for
+    // any projection (disc, circle, whatever); pixels outside the map invert to
+    // null and are skipped.
+    var b = d3.geoPath(projection).bounds(SPHERE_GEOM);
+    var x0 = Math.max(0, Math.floor(b[0][0]));
+    var y0 = Math.max(0, Math.floor(b[0][1]));
+    var x1 = Math.min(width, Math.ceil(b[1][0]));
+    var y1 = Math.min(height, Math.ceil(b[1][1]));
+    if (!isFinite(x0) || !isFinite(y0) || !isFinite(x1) || !isFinite(y1)) {
+      x0 = 0; y0 = 0; x1 = width; y1 = height;
+    }
 
     var invert = projection.invert;
 
     for (var y = y0; y < y1; y++) {
-      var dy = y + 0.5 - cy;
       var rowOff = y * width;
       for (var x = x0; x < x1; x++) {
-        var dx = x + 0.5 - cx;
-        if (dx * dx + dy * dy > r2) continue; // outside the disc
         var ll = invert([x + 0.5, y + 0.5]);
         if (!ll) continue;
         var lon = ll[0], lat = ll[1];

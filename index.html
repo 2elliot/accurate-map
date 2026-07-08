@@ -9,16 +9,24 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <canvas id="globe" aria-label="Interactive globe. Drag to rotate, scroll to zoom."></canvas>
+  <canvas id="globe" aria-label="Interactive true-to-scale map. Drag to re-centre, scroll to zoom."></canvas>
 
   <header class="panel panel--title">
     <h1>Accurate&nbsp;Map</h1>
-    <p>A true-to-scale globe. The centre of the screen is always rendered at
-       accurate scale &mdash; the edges distort because the Earth is a sphere.
-       Drag to rotate, scroll to zoom.</p>
+    <p>A true-to-scale map. Whatever is at the centre of the screen is rendered
+       at accurate scale; everything else stretches the farther it sits from the
+       centre. Drag to re-centre, scroll to zoom.</p>
   </header>
 
   <div class="panel panel--controls">
+    <label class="field">
+      <span>Projection</span>
+      <select id="projection">
+        <option value="equidistant">Flat &middot; equal distance</option>
+        <option value="stereographic">Flat &middot; true shape</option>
+        <option value="orthographic">Globe (sphere)</option>
+      </select>
+    </label>
     <label class="toggle">
       <input type="checkbox" id="toggle-satellite" />
       <span>Satellite imagery</span>

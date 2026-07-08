@@ -35,11 +35,28 @@
   var options = { satellite: false, graticule: true, detail: false };
   var initialRotate = [-12, -25]; // centre roughly on lon 12, lat 25
 
-  var projection = d3.geoOrthographic()
-    .rotate(initialRotate.slice())
-    .clipAngle(90)
-    .precision(0.3);
-  var path = d3.geoPath(projection, ctx);
+  var SPHERE = { type: "Sphere" };
+
+  // Available projections. All are azimuthal (accurate at the tangent point that
+  // sits at screen centre); they differ only in how the rest of the world is
+  // flattened around it. "equidistant" is the default: scale is exactly true
+  // along every radius from the centre. "orthographic" is the 3D-globe look.
+  var PROJ = {
+    equidistant:   { make: d3.geoAzimuthalEquidistant, clip: 168,  inset: 14 },
+    stereographic: { make: d3.geoStereographic,        clip: 150,  inset: 14 },
+    orthographic:  { make: d3.geoOrthographic,         clip: 90,   inset: 12 }
+  };
+  var projType = "equidistant";
+  var projection, path;
+
+  function buildProjection(rotate) {
+    var cfg = PROJ[projType];
+    projection = cfg.make().precision(0.3);
+    if (cfg.clip != null) projection.clipAngle(cfg.clip);
+    projection.rotate(rotate || initialRotate.slice());
+    path = d3.geoPath(projection, ctx);
+  }
+  buildProjection();
   var graticule = d3.geoGraticule10();
 
   // ---- Map data, keyed by resolution ----
@@ -72,12 +89,14 @@
     scheduleRaster();
   }
 
-  function baseScale() {
-    return Math.min(W, H) / 2 - 12;
-  }
-
+  // Fit the whole sphere to the viewport (projection-agnostic), then keep the
+  // centre fixed and apply the user's zoom on top of that base scale.
   function applyProjection() {
-    projection.translate([W / 2, H / 2]).scale(baseScale() * zoom);
+    var inset = PROJ[projType].inset;
+    var savedRotate = projection.rotate();
+    projection.fitExtent([[inset, inset], [W - inset, H - inset]], SPHERE);
+    var base = projection.scale();
+    projection.rotate(savedRotate).translate([W / 2, H / 2]).scale(base * zoom);
   }
 
   // ---- Rendering ----
@@ -210,6 +229,9 @@
         case "satellite": options.satellite = true; sat.checked = true; break;
         case "detail": options.detail = true; detail.checked = true; break;
         case "nogrid": options.graticule = false; grat.checked = false; break;
+        case "flat": case "equidistant": projType = "equidistant"; break;
+        case "stereographic": case "trueshape": projType = "stereographic"; break;
+        case "globe": case "orthographic": projType = "orthographic"; break;
       }
     });
   }
@@ -224,6 +246,18 @@
     sat.disabled = true; // enabled once the texture is decoded
     sat.parentElement.title = "Loading imagery...";
     applyHashState(sat, grat, detail);
+    buildProjection(); // rebuild in case the hash chose a projection
+
+    var projSel = document.getElementById("projection");
+    projSel.value = projType;
+    projSel.addEventListener("change", function () {
+      var rot = projection.rotate();
+      projType = projSel.value;
+      buildProjection(rot); // keep current centre when switching projection
+      applyProjection();
+      render();
+      scheduleRaster();
+    });
 
     sat.addEventListener("change", function () {
       options.satellite = sat.checked;

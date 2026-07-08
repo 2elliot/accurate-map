@@ -89,6 +89,26 @@ html, body {
 }
 .toggle input { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
 
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-dim);
+  width: 100%;
+}
+.field select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.field select option { color: #14203a; }
+
 .btn {
   font: inherit;
   font-size: 13px;
